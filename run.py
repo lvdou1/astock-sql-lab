@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import re
 import sys
 import time
@@ -24,6 +25,15 @@ DB = ROOT / "data" / "astock.duckdb"
 SQL_DIR = ROOT / "sql"
 QUERY_DIR = SQL_DIR / "queries"
 OUT_DIR = ROOT / "output"
+
+# SQL 里写的是 data/xxx 这样的相对路径，必须以仓库根目录为工作目录，
+# 否则在别的目录执行 run.py 会装载失败——而那时数据库已经被删掉了，只剩一个空库。
+REQUIRED_DATA = [
+    ROOT / "data" / "dim_industry.csv",
+    ROOT / "data" / "dim_stock.csv",
+    ROOT / "data" / "fact_daily_quote.parquet",
+    ROOT / "data" / "fact_financial.parquet",
+]
 
 
 def disp_width(s: str) -> int:
@@ -97,12 +107,19 @@ def main() -> int:
     ap.add_argument("--keep", action="store_true", help="复用已有数据库")
     args = ap.parse_args()
 
+    os.chdir(ROOT)
     t0 = time.time()
     DB.parent.mkdir(parents=True, exist_ok=True)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    if not args.keep and DB.exists():
-        DB.unlink()
+    if not args.keep:
+        missing = [p.name for p in REQUIRED_DATA if not p.exists()]
+        if missing:
+            print(f"缺少数据文件: {', '.join(missing)}")
+            print(f"数据应位于 {ROOT / 'data'}，请先运行 python scripts/fetch_data.py")
+            return 1
+        if DB.exists():
+            DB.unlink()
 
     con = duckdb.connect(str(DB))
 

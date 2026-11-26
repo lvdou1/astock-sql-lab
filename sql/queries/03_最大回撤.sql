@@ -48,4 +48,4 @@ JOIN dim_stock    st ON st.stock_code = w.stock_code
 JOIN dim_industry i  ON i.industry_code = st.industry_code
 JOIN dd dd_peak   ON dd_peak.stock_code = w.stock_code AND dd_peak.trade_date = p.peak_date
 JOIN dd dd_trough ON dd_trough.stock_code = w.stock_code AND dd_trough.trade_date = w.trough_date
-ORDER BY 最大回撤_pct ASC;
+ORDER BY 最大回撤_pct ASC, w.stock_code;

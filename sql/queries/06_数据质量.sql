@@ -52,9 +52,18 @@ checks AS (
            '注册制新股上市前5日不设涨跌幅限制'
 
     UNION ALL
-    SELECT '极端涨跌幅(非新股,需核查)',
-           (SELECT COUNT(*) FROM quote WHERE ABS(ret) > 0.21 AND rn > 5),
-           '复牌/重组当日可能不设涨跌幅，需看公告'
+    -- 阈值按板块区分：主板 10%、创业板/科创板 20%，留 1pct 余量
+    SELECT '涨跌幅超出板块限制(非新股)',
+           (SELECT COUNT(*) FROM quote q JOIN dim_stock s USING (stock_code)
+            WHERE q.rn > 5
+              AND ABS(q.ret) > CASE WHEN s.board IN ('创业板', '科创板') THEN 0.21 ELSE 0.11 END),
+           '主板10%/创业科创20%，超出集中在少数股票，疑似复权序列跳变'
+
+    UNION ALL
+    -- 7. 应收天数极端值（券商把客户清算款算成应收，得出几十万天）
+    SELECT '应收天数超过 3650 天',
+           (SELECT COUNT(*) FROM fact_financial WHERE ar_days > 3650),
+           '多为金融业口径失真，非真实经营周期'
 
     UNION ALL
     -- 6. 价格为空的记录
@@ -66,5 +75,6 @@ SELECT 检查项, 异常数, 说明,
        CASE WHEN 异常数 = 0            THEN '通过'
             WHEN 检查项 LIKE '%规则内%' THEN '正常'
             WHEN 检查项 LIKE '%缺失%'   THEN '口径差异'
+            WHEN 检查项 LIKE '%应收天数%' THEN '口径差异'
             ELSE '需关注' END            AS 结论
 FROM checks;

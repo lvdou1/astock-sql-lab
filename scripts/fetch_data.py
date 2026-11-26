@@ -1,10 +1,10 @@
 """
-取数脚本：沪深300 成分股行情（后复权）+ 财务指标
+取数脚本：中证800 成分股行情（后复权）+ 财务指标
 
 数据源
 ------
 成分股: 中证指数官网   ak.index_stock_cons_csindex("000300")
-行业  : 申万行业官网   ak.index_first_info_sw / ak.index_component_sw（31 个一级行业）
+行业  : 申万行业官网   ak.index_first_info_sw / ak.index_component_sw（31 个一级行业，成分股实际覆盖 30 个）
 行情  : 腾讯财经       ak.stock_zh_a_hist_tx(adjust="hfq")   后复权
 财务  : 新浪财经       ak.stock_financial_analysis_indicator  比率口径
 
@@ -81,9 +81,10 @@ def tx_symbol(code: str) -> str:
 
 
 def board_of(code: str) -> str:
-    if code.startswith("688"):
+    if code.startswith(("688", "689")):
         return "科创板"
-    if code.startswith("300") or code.startswith("301"):
+    # 创业板号段 300/301/302/303 都在用，只认 300/301 会把 302 之后的新股误判成主板
+    if code.startswith(("300", "301", "302", "303")):
         return "创业板"
     return "主板"
 

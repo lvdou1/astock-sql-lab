@@ -24,7 +24,8 @@ ret AS (
 ),
 ranked AS (
     SELECT r.*,
-           ROW_NUMBER() OVER (PARTITION BY industry_name ORDER BY cum_return_pct DESC) AS rk,
+           ROW_NUMBER() OVER (PARTITION BY industry_name
+                              ORDER BY cum_return_pct DESC, stock_code) AS rk,
            COUNT(*)     OVER (PARTITION BY industry_name)                                AS n_in_industry,
            MEDIAN(cum_return_pct) OVER (PARTITION BY industry_name)                      AS ind_median
     FROM ret r
@@ -38,4 +39,4 @@ SELECT industry_name                                   AS 行业,
        ROUND(cum_return_pct - ind_median, 2)           AS 超额收益_pct,
        CASE WHEN n_in_industry < 3 THEN '样本过少' ELSE '' END AS 备注
 FROM ranked
-ORDER BY industry_name, rk;
+ORDER BY industry_name, rk, 股票;

@@ -1,5 +1,5 @@
 -- Q5 财务异常评分
--- 五条规则各要求两个信号同时成立，命中计 1 分：
+-- 除 R5 外每条规则都要求两个信号同时成立，命中计 1 分：
 --   R1 利润与营收背离 / R2 收入质量 / R3 存货积压 / R4 现金流背离 / R5 毛利率下滑
 -- 金融业整类排除，券商的应收是客户清算款，周转天数不可比。
 
@@ -49,12 +49,17 @@ agg AS (
            MAX(score) FILTER (WHERE is_recent)    AS 近期最高分,
            SUM(score) FILTER (WHERE is_recent)    AS 近期命中合计,
            MAX(score)                            AS 历史最高分,
-           COUNT(*) FILTER (WHERE score >= 2)    AS 多指标共振期数,
-           string_agg(DISTINCT CASE WHEN r1 = 1 THEN 'R1' END, ',') AS 命中R1,
-           string_agg(DISTINCT CASE WHEN r2 = 1 THEN 'R2' END, ',') AS 命中R2,
-           string_agg(DISTINCT CASE WHEN r3 = 1 THEN 'R3' END, ',') AS 命中R3,
-           string_agg(DISTINCT CASE WHEN r4 = 1 THEN 'R4' END, ',') AS 命中R4,
-           string_agg(DISTINCT CASE WHEN r5 = 1 THEN 'R5' END, ',') AS 命中R5,
+           COUNT(*) FILTER (WHERE is_recent AND score >= 2) AS 多指标共振期数,
+           string_agg(DISTINCT CASE WHEN r1 = 1 THEN 'R1' END, ',')
+               FILTER (WHERE is_recent)              AS 命中R1,
+           string_agg(DISTINCT CASE WHEN r2 = 1 THEN 'R2' END, ',')
+               FILTER (WHERE is_recent)              AS 命中R2,
+           string_agg(DISTINCT CASE WHEN r3 = 1 THEN 'R3' END, ',')
+               FILTER (WHERE is_recent)              AS 命中R3,
+           string_agg(DISTINCT CASE WHEN r4 = 1 THEN 'R4' END, ',')
+               FILTER (WHERE is_recent)              AS 命中R4,
+           string_agg(DISTINCT CASE WHEN r5 = 1 THEN 'R5' END, ',')
+               FILTER (WHERE is_recent)              AS 命中R5,
            arg_max(report_date, score)           AS 最差报告期
     FROM flagged
     GROUP BY stock_code
@@ -76,4 +81,4 @@ SELECT st.stock_name                                   AS 股票,
 FROM agg a
 JOIN dim_stock    st ON st.stock_code = a.stock_code
 JOIN dim_industry i  ON i.industry_code = st.industry_code
-ORDER BY COALESCE(a.近期最高分, 0) DESC, COALESCE(a.近期命中合计, 0) DESC;
+ORDER BY COALESCE(a.近期最高分, 0) DESC, COALESCE(a.近期命中合计, 0) DESC, st.stock_code;

@@ -30,8 +30,8 @@ SELECT st.stock_name                                      AS 股票,
        ROUND(px.p0, 2)                                    AS 期初价,
        ROUND(px.p1, 2)                                    AS 期末价,
        ROUND((px.p1 / px.p0 - 1) * 100, 2)                AS 累计收益_pct,
-       ROUND((POWER(px.p1 / px.p0, 252.0 / px.n_days) - 1) * 100, 2) AS 年化_pct
+       ROUND((POWER(px.p1 / px.p0, 252.0 / (px.n_days - 1)) - 1) * 100, 2) AS 年化_pct
 FROM px
 JOIN dim_stock   st USING (stock_code)
 JOIN dim_industry i USING (industry_code)
-ORDER BY 累计收益_pct DESC;
+ORDER BY 累计收益_pct DESC, stock_code;

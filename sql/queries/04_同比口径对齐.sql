@@ -35,4 +35,5 @@ FROM paired p
 JOIN latest  l ON p.cur_rd = l.rd
 JOIN dim_stock    st USING (stock_code)
 JOIN dim_industry i  USING (industry_code)
-ORDER BY 应收天数变化 DESC NULLS LAST;
+WHERE i.industry_level <> '金融'      -- 银行无此科目，非银的应收是客户清算款，口径不可比
+ORDER BY 应收天数变化 DESC NULLS LAST, st.stock_code;
