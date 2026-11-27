@@ -143,6 +143,8 @@ def main() -> int:
     if args.query is not None:
         files = [f for f in files if f.name.startswith(f"{args.query:02d}")]
 
+    failed: list[tuple[str, str]] = []
+
     for path in files:
         print("=" * 78)
         print(f"  {path.name}")
@@ -151,19 +153,24 @@ def main() -> int:
         print(read_caption(sql))
         print()
 
+        out = OUT_DIR / f"{path.stem}.csv"
         t = time.time()
         try:
             cur = con.execute(sql)
             cols = [d[0] for d in cur.description]
             rows = cur.fetchall()
         except Exception as e:
-            print(f"  执行失败: {type(e).__name__}: {e}\n")
+            failed.append((path.name, f"{type(e).__name__}: {e}"))
+            print(f"  执行失败: {type(e).__name__}: {e}")
+            # 删掉上一轮的结果，避免下游把过期 CSV 当成新结果
+            if out.exists():
+                out.unlink()
+                print(f"  已删除旧结果 {out.name}")
+            print()
             continue
         elapsed = time.time() - t
 
         print_table(cols, rows)
-
-        out = OUT_DIR / f"{path.stem}.csv"
         with out.open("w", newline="", encoding="utf-8-sig") as fh:
             w = csv.writer(fh)
             w.writerow(cols)
@@ -171,6 +178,15 @@ def main() -> int:
         print(f"\n  {len(rows)} 行 | {elapsed * 1000:.0f} ms | 已存 {out.relative_to(ROOT)}\n")
 
     con.close()
+
+    if failed:
+        print("=" * 78)
+        print(f"  {len(failed)} 个查询失败，退出码 1")
+        for name, msg in failed:
+            print(f"    {name}: {msg[:100]}")
+        print("=" * 78)
+        return 1
+
     print(f"全部完成，总耗时 {time.time() - t0:.1f}s")
     return 0
 

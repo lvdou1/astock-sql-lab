@@ -1,5 +1,6 @@
 -- Q1 区间收益与年化
--- 取区间首尾收盘价算累计收益，按实际交易日数折年化；只统计全程有数据的标的。
+-- 取区间首尾收盘价算累计收益，按实际交易日数折年化；只统计首尾两端都在区间内的标的。
+-- 注意：这 730 只里仍有 106 只中途有停牌缺口，首尾取价不受影响，但年化会略微偏高。
 
 WITH span AS (
     SELECT stock_code,
@@ -11,7 +12,9 @@ WITH span AS (
     -- 统一评估窗口：只保留区间内全程有数据的标的。
     -- 2022 年后上市的新股窗口更短，累计收益不可与全程标的直接比较
     -- （例如德明利 2022-07 上市，五年涨幅会被高估）。详见 Q6 的交易日覆盖检查。
+    -- 首尾两端都要落在全市场区间内：只查起始日的话，中途退市/长期停牌的标的会混进来
     HAVING MIN(trade_date) = (SELECT MIN(trade_date) FROM fact_daily_quote)
+       AND MAX(trade_date) = (SELECT MAX(trade_date) FROM fact_daily_quote)
 ),
 px AS (
     SELECT s.stock_code, s.d0, s.d1, s.n_days,

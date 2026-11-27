@@ -6,7 +6,9 @@ WITH span AS (
     FROM fact_daily_quote
     GROUP BY stock_code
     -- 与 Q1 保持同一评估窗口：只保留区间内全程有数据的标的
+    -- 首尾两端都要落在全市场区间内：只查起始日的话，中途退市/长期停牌的标的会混进来
     HAVING MIN(trade_date) = (SELECT MIN(trade_date) FROM fact_daily_quote)
+       AND MAX(trade_date) = (SELECT MAX(trade_date) FROM fact_daily_quote)
 ),
 px AS (
     SELECT s.stock_code, s.d0,

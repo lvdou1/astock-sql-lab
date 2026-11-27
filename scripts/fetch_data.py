@@ -47,6 +47,7 @@ START_DATE = "20220101"
 END_DATE = "20261116"
 MAX_WORKERS = 6                # 6 并发实测约 1.4 秒/只，再高容易被限流
 RETRIES = 3
+MIN_COVERAGE = 0.95            # 成功率低于这个比例就放弃写入，避免生成"看似正常"的残缺数据集
 
 # 申万一级 → 自定义大类。样本量大之后，按大类做横向比较才有统计意义。
 LEVEL_MAP = {
@@ -236,13 +237,23 @@ def main() -> None:
                   f"已用 {el:5.0f}s  ETA {eta:4.0f}s", end="\r")
     print()
 
+    coverage = len(quotes) / len(codes)
+    if coverage < MIN_COVERAGE:
+        print(f"\n覆盖率 {coverage:.1%} 低于 {MIN_COVERAGE:.0%}，放弃写入。"
+              f"原有数据保持不变，检查网络后重跑。")
+        return
+
     q_all = pd.concat(quotes, ignore_index=True).sort_values(["stock_code", "trade_date"])
     f_all = pd.concat(fins, ignore_index=True).sort_values(["stock_code", "report_date"])
     q_all.to_csv(RAW / "fact_daily_quote.csv", index=False, encoding="utf-8-sig")
     f_all.to_csv(RAW / "fact_financial.csv", index=False, encoding="utf-8-sig")
 
-    to_parquet(RAW / "fact_daily_quote.csv", DATA / "fact_daily_quote.parquet", QUOTE_COLS)
-    to_parquet(RAW / "fact_financial.csv", DATA / "fact_financial.parquet", FIN_COLS)
+    # 先写临时文件再替换：中途失败不会留下半份数据
+    tmpq, tmpf = DATA / "fact_daily_quote.tmp.parquet", DATA / "fact_financial.tmp.parquet"
+    to_parquet(RAW / "fact_daily_quote.csv", tmpq, QUOTE_COLS)
+    to_parquet(RAW / "fact_financial.csv", tmpf, FIN_COLS)
+    tmpq.replace(DATA / "fact_daily_quote.parquet")
+    tmpf.replace(DATA / "fact_financial.parquet")
 
     print(f"\n完成: 行情 {len(q_all):,} 行 ({q_all['stock_code'].nunique()} 只), "
           f"财务 {len(f_all):,} 行 ({f_all['stock_code'].nunique()} 只)")
