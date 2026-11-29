@@ -36,6 +36,26 @@ python run.py -q 3     # 只跑第 3 个
 
 股票池是**当前时点**的中证800 成分股回溯到 2022 年，被调出指数或退市的公司不在样本里，所以区间收益不代表当年指数的真实表现。
 
+## 仓库结构
+
+```
+run.py                 一键跑通：建库 → 装载 → 依次执行 6 个查询（158 行）
+scripts/fetch_data.py  取数：腾讯后复权日线 + 新浪财务指标 → CSV → Parquet（234 行）
+sql/01_schema.sql      4 张表（2 维 2 事实），主外键
+sql/02_load.sql        Parquet 直读 + CSV 按列名 CAST
+sql/03_index.sql       索引
+sql/queries/*.sql      6 个查询，共约 300 行
+  ├ 01_区间收益        首尾取价 + 年化 + 窗口校验
+  ├ 02_行业排名        ROW_NUMBER / MEDIAN() OVER
+  ├ 03_最大回撤        累计最大值 + arg_min
+  ├ 04_同比口径对齐    自关联按 MONTH/DAY 对齐
+  ├ 05_财务异常评分    五条规则打分 + FILTER 分近期/历史
+  └ 06_数据质量        8 项体检，含按板块分档的涨跌幅校验
+docs/DATA_DICT.md      字段字典与口径说明
+data/                  2 个维度 CSV + 2 个事实 Parquet（19 MB）
+output/                6 个查询结果 CSV
+```
+
 ## 表结构
 
 2 张维度表 + 2 张事实表，星型模型：
